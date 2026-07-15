@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hospital Emergency Department — Patient Flow Journey Map</title>
+<style>
+  :root {
+    --action:  #4ECDC4;
+    --pain:    #FF6B6B;
+    --system:  #82C44A;
+    --manual:  #F7C948;
+    --future:  #7B9BEE;
+    --special: #F4A261;
+    --note:    #C8C8C8;
+    --bg:      #F4F5F7;
+    --border:  #DDE1E7;
+    --text:    #1A1D23;
+    --muted:   #6B7280;
+    --role-w:  190px;
+    --cell-w:  230px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
+
+  .top-bar { position: sticky; top: 0; z-index: 100; background: #1A1D23; color: #fff; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  .top-bar h1 { font-size: 15px; font-weight: 700; }
+  .top-bar p  { font-size: 11px; color: #9CA3AF; margin-top: 2px; }
+
+  .context-banner { background: #FFF7ED; border-bottom: 2px solid #F4A261; padding: 10px 20px; font-size: 12px; color: #92400E; }
+  .context-banner strong { display: block; margin-bottom: 4px; font-size: 13px; color: #78350F; }
+  .context-banner ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 24px; }
+  .context-banner ul li::before { content: "⚠ "; }
+
+  .legend { background: #fff; border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .legend-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .legend-item  { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+  .legend-dot   { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+  .scroll-outer { overflow-x: auto; overflow-y: auto; max-height: calc(100vh - 160px); }
+
+  .grid { display: grid; }
+
+  .corner-cell { position: sticky; left: 0; top: 0; z-index: 40; background: #1A1D23; border-right: 2px solid #374151; border-bottom: 2px solid #374151; padding: 10px; color: #9CA3AF; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; display: flex; align-items: flex-end; }
+  .phase-cell { background: #374151; color: #F9FAFB; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; text-align: center; padding: 10px 8px 8px; border-right: 1px solid #4B5563; border-bottom: 2px solid #4B5563; position: sticky; top: 0; z-index: 30; line-height: 1.3; }
+  .phase-cell small { display: block; font-size: 9px; font-weight: 400; color: #9CA3AF; text-transform: none; letter-spacing: 0; margin-top: 3px; }
+
+  .role-label { position: sticky; left: 0; z-index: 20; background: #fff; border-right: 2px solid var(--border); border-bottom: 1px solid var(--border); padding: 12px 10px; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; }
+  .role-name  { font-size: 12px; font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: .3px; }
+  .role-desc  { font-size: 10px; color: var(--muted); line-height: 1.4; }
+  .role-badge { display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 10px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; width: fit-content; }
+  .badge-primary   { background: #E0F2FE; color: #0369A1; }
+  .badge-secondary { background: #F3E8FF; color: #7C3AED; }
+  .badge-support   { background: #FDE8D8; color: #C2410C; }
+  .badge-system    { background: #ECFDF5; color: #065F46; }
+  .badge-dark      { background: #1F2937; color: #F9FAFB; }
+
+  .cell { background: var(--bg); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 8px; min-height: 160px; display: flex; flex-direction: column; gap: 6px; }
+
+  .current-cards { display: flex; flex-direction: column; gap: 6px; }
+
+  .card { border-radius: 6px; padding: 7px 9px; font-size: 11px; line-height: 1.45; cursor: pointer; border-left: 4px solid transparent; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); transition: transform .1s, box-shadow .1s; }
+  .card:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,.15); }
+  .card.action  { border-left-color: var(--action);  background: #F0FAFA; }
+  .card.pain    { border-left-color: var(--pain);    background: #FFF5F5; }
+  .card.system  { border-left-color: var(--system);  background: #F4FBF0; }
+  .card.manual  { border-left-color: var(--manual);  background: #FFFBF0; }
+  .card.future  { border-left-color: var(--future);  background: #F0F4FF; }
+  .card.special { border-left-color: var(--special); background: #FFF6EE; }
+  .card.note    { border-left-color: var(--note);    background: #FAFAFA; }
+  .card-type  { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 3px; opacity: .75; }
+  .card.action  .card-type { color: #0E8A84; }
+  .card.pain    .card-type { color: #C0392B; }
+  .card.system  .card-type { color: #3A8C1A; }
+  .card.manual  .card-type { color: #B58A00; }
+  .card.future  .card-type { color: #3B5ABD; }
+  .card.special .card-type { color: #C25A1A; }
+  .card.note    .card-type { color: #777;    }
+  .card-title { font-weight: 600; color: var(--text); margin-bottom: 2px; }
+  .card-body  { color: var(--muted); font-size: 10.5px; }
+  .quick-win  { display: inline-block; margin-top: 3px; background: #D1FAE5; color: #065F46; font-size: 9px; font-weight: 700; text-transform: uppercase; padding: 1px 5px; border-radius: 3px; }
+  .sys-badge  { display: inline-block; margin-top: 4px; background: #EFF6FF; color: #1D4ED8; font-size: 9px; padding: 1px 5px; border-radius: 3px; font-family: 'SF Mono', monospace; }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.55); align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 10px; max-width: 520px; width: 90%; max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.3); padding: 24px; }
+  .modal-type { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+  .modal h2   { font-size: 18px; color: var(--text); margin-bottom: 10px; }
+  .modal-body { font-size: 13px; color: #374151; line-height: 1.6; }
+  .modal-tags { margin-top: 14px; }
+  .modal-tags h4 { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .modal-tags .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+  .modal-tags .tag { background: #EFF6FF; color: #1D4ED8; font-size: 11px; padding: 3px 8px; border-radius: 4px; font-family: 'SF Mono', monospace; }
+  .modal-close { margin-top: 18px; display: block; width: 100%; background: #1A1D23; color: #fff; border: none; border-radius: 6px; padding: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .modal-close:hover { background: #374151; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div>
+    <h1>Hospital Emergency Department — Patient Flow Journey Map</h1>
+    <p>Current State · 5 roles · 6 phases · Last updated July 2026</p>
+  </div>
+</div>
+
+<div class="context-banner">
+  <strong>Known Critical Pain Points in This Flow</strong>
+  <ul>
+    <li>Patients wait 45+ minutes in the lobby before a nurse sees them</li>
+    <li>Registration occurs after triage — billing is delayed and sometimes never captured</li>
+    <li>ER doctors cannot see triage notes in their Epic EHR view</li>
+    <li>Discharge instructions are printed on paper and frequently lost by patients before follow-up</li>
+  </ul>
+</div>
+
+<div class="legend">
+  <span class="legend-label">Legend:</span>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--action)"></div> Action / Touchpoint</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--pain)"></div> Pain Point</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--system)"></div> Automated / System</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--manual)"></div> Manual Workaround</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--special)"></div> HIPAA / Compliance</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--note)"></div> Note / Context</div>
+</div>
+
+<div class="scroll-outer">
+<div class="grid" style="grid-template-columns: var(--role-w) repeat(6, var(--cell-w));">
+
+  <!-- Header row -->
+  <div class="corner-cell">Role</div>
+  <div class="phase-cell">Arrival<small>Patient reaches the ED</small></div>
+  <div class="phase-cell">Triage<small>Clinical priority assessed</small></div>
+  <div class="phase-cell">Registration<small>Demographics &amp; insurance captured</small></div>
+  <div class="phase-cell">Diagnosis<small>Doctor evaluates, orders tests</small></div>
+  <div class="phase-cell">Treatment<small>Care delivered, meds administered</small></div>
+  <div class="phase-cell">Discharge<small>Patient exits or is admitted</small></div>
+
+  <!-- ==================== PATIENT ROW ==================== -->
+  <div class="role-label">
+    <span class="role-name">Patient</span>
+    <span class="role-badge badge-primary">Primary</span>
+    <span class="role-desc">Person seeking emergency care — often in pain, scared, or confused</span>
+  </div>
+
+  <!-- Patient · Arrival -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Walks into ED or arrives by ambulance','The patient enters the emergency department through the front entrance or EMS bay. If ambulatory, they approach the front desk or check-in window. If ambulance, they are wheeled directly to a bay, bypassing the lobby queue.','Walk-in, EMS bay, Lobby')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Enters ED — walk-in or ambulance</div>
+        <div class="card-body">Patient approaches front desk or is offloaded from EMS at the ambulance bay.</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','45+ Minute Lobby Wait Before Any Nurse Contact','Walk-in patients frequently wait 45 minutes or longer before a triage nurse calls them. During this time, no clinical assessment occurs, no vitals are taken, and a deteriorating patient can worsen undetected. The lobby has no structured process to identify patients who need immediate escalation — staff rely on visual scanning, which is inconsistent and high-risk. This is the single largest driver of patient dissatisfaction scores and a documented safety risk.','Lobby queue, ESI scoring, Patient safety')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">45+ min wait with no clinical contact</div>
+        <div class="card-body">Walk-in patients sit unassessed in the lobby. No vitals, no ESI score, no safety net if they deteriorate.</div>
+      </div>
+      <div class="card note" onclick="showModal('note','Patient Has No Visibility Into Queue Position','Once seated in the lobby, the patient receives no information about expected wait time, their position in the queue, or what will happen next. This uncertainty amplifies anxiety and frequently leads to patients leaving without being seen (LWBS), which is both a safety and revenue loss event.','LWBS rate, Patient experience, Queue transparency')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">No queue visibility for patient</div>
+        <div class="card-body">Patient has no idea when they will be seen. LWBS (left without being seen) events peak in this phase.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Patient · Triage -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Patient Called to Triage Window','The triage nurse calls the patient by name from the waiting room. The patient walks to the triage window or a semi-private triage room. This is often the first human clinical contact the patient has had since arriving.','Triage room, Waiting room')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Called back to triage window</div>
+        <div class="card-body">First clinical contact. Patient describes chief complaint and answers screening questions.</div>
+      </div>
+      <div class="card action" onclick="showModal('action','Vitals Taken and Chief Complaint Documented','Triage nurse measures blood pressure, pulse, temperature, oxygen saturation, and pain level. Chief complaint is documented verbally. ESI (Emergency Severity Index) level 1–5 is assigned based on acuity.','ESI, Vitals, Chief complaint')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Vitals taken, ESI level assigned</div>
+        <div class="card-body">Nurse documents BP, HR, SpO2, temp, pain scale. ESI 1–5 acuity level assigned.</div>
+        <div class="sys-badge">Epic EHR · Triage flowsheet</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','Patient Sent Back to Waiting Room After Triage','After triage, most patients with ESI 3–5 are sent back to the general waiting room — not to a treatment bay. They continue waiting, often another 30–90 minutes, now with an ESI score on file but still without a doctor. This \"double wait\" is confusing and demoralizing. Patients don\'t understand why they were assessed but still haven\'t been seen by a doctor.','ESI 3-5, Lobby, Secondary wait')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">Returned to lobby after triage</div>
+        <div class="card-body">ESI 3–5 patients are sent back to wait, sometimes 30–90 min more. Double waiting erodes trust.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Patient · Registration -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Patient Called to Registration Window','After triage, a registration clerk calls the patient to a separate window or office to capture demographics, insurance, and consent. This frequently happens while the patient is in pain or anxious — an uncomfortable and impractical moment to gather financial information.','Registration window, Insurance card')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Called to registration window</div>
+        <div class="card-body">Patient provides ID, insurance card, and signs consent forms — often while still in pain and waiting for a bed.</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','Registration Interrupts Clinical Priority Sequencing','Because registration happens after triage rather than in parallel or before, some patients are pulled away from the triage queue to register, or vice versa. If a patient is called to a bed before registration is complete, the demographic record is missing or incomplete, causing billing failures downstream. Patients are sometimes asked to return to registration mid-treatment, which is highly disruptive.','Registration sequencing, Billing, Incomplete records')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">Registration interrupts clinical flow</div>
+        <div class="card-body">Registration after triage means patients may be called to a bed with an incomplete billing record.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Patient · Diagnosis -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Patient Placed in Treatment Bay and Awaits Doctor','Patient is finally moved from the waiting room to a numbered treatment bay. They change into a gown, are connected to monitoring equipment, and wait again — this time for a physician. The average door-to-physician time in many EDs is 45–90 minutes.','Treatment bay, Bed assignment')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Moved to treatment bay</div>
+        <div class="card-body">Patient changes into gown, connected to monitor. Waits again for the physician to enter the bay.</div>
+      </div>
+      <div class="card action" onclick="showModal('action','Doctor Evaluates Patient and Orders Tests','The ER doctor examines the patient, asks history and symptom questions, and orders labs, imaging, or other diagnostics. The patient then waits for test results — which can take 30 minutes to several hours depending on the test.','Labs, Imaging, Physician exam')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Physician exam and diagnostic orders</div>
+        <div class="card-body">Doctor evaluates, orders labs and imaging. Patient waits for results, often without updates on timing.</div>
+        <div class="sys-badge">Epic EHR · CPOE</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Patient · Treatment -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Patient Receives Medications and Interventions','Based on diagnosis, the patient receives IV fluids, medications, wound care, splinting, or other treatments. Nurses execute physician orders. The patient may be in the bay for 1–6 hours depending on complexity.','IV medications, Nursing interventions')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Receives medications and treatment</div>
+        <div class="card-body">Medications administered, wounds treated, IV access established. Patient monitored throughout.</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','Patient Lacks Real-Time Updates on Plan of Care','Patients and family members in the treatment bay often go 30–60 minutes at a stretch with no communication from staff about results, next steps, or expected disposition. This silence is a top complaint in patient satisfaction surveys and frequently leads to call-light overuse, which in turn disrupts nurses.','Patient communication, HCAHPS scores, Call light usage')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">No proactive updates on care plan</div>
+        <div class="card-body">Patient waits silently for results, unsure what comes next. A top driver of low HCAHPS scores.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Patient · Discharge -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Receives Printed Discharge Instructions','A nurse hands the patient a printed packet of discharge instructions — diagnosis, medications, follow-up instructions, and warning signs. The packet is often 3–8 pages long and generated in generic language from an Epic template.','Discharge packet, Epic · AVS')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Receives printed discharge packet</div>
+        <div class="card-body">Nurse hands over printed After Visit Summary (AVS). Patient often stressed, in pain, or medicated.</div>
+        <div class="sys-badge">Epic EHR · After Visit Summary</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','Discharge Instructions Lost Before Follow-Up Visit','Patients receive paper discharge instructions at a moment when they are medicated, fatigued, or in pain. Studies show that up to 80% of patients forget or misplace ED discharge instructions within 24 hours. This leads to medication errors, missed follow-up appointments, preventable return visits, and patients calling the ED helpline with questions that were answered in the packet.','Patient adherence, Return visits, Medication errors, Follow-up compliance')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">Instructions lost within 24 hours</div>
+        <div class="card-body">Up to 80% of patients misplace or forget paper discharge instructions before their follow-up appointment.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TRIAGE NURSE ROW ==================== -->
+  <div class="role-label">
+    <span class="role-name">Triage Nurse</span>
+    <span class="role-badge badge-secondary">Clinical</span>
+    <span class="role-desc">RN responsible for initial patient assessment and ESI acuity scoring</span>
+  </div>
+
+  <!-- Triage Nurse · Arrival -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Monitors Waiting Room for Acute Presentations','The triage nurse periodically scans the waiting room to visually identify patients who may be deteriorating. There is no formal protocol for how often this occurs — it is highly dependent on nurse workload and attention.','Waiting room monitoring, Visual assessment')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Scans lobby for deteriorating patients</div>
+        <div class="card-body">Informal visual monitoring of the waiting room. No structured protocol defines frequency or escalation criteria.</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','No Rapid Intake Process for High-Volume Periods','When the ED is at or above capacity, the triage nurse is also managing patients already in the queue, documenting assessments, and coordinating bed assignments — all while the lobby continues to fill. There is no rapid intake or split-flow model in place, meaning the bottleneck worsens the busier the department gets.','Surge capacity, Split-flow triage, Throughput')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">No rapid intake during surge hours</div>
+        <div class="card-body">During peak hours, triage nurse juggles queue, documentation, and bed coordination simultaneously.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Triage Nurse · Triage -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Completes Triage Assessment and Documents in Epic','Nurse takes vitals, asks about allergies, current medications, and chief complaint. Documents findings in the Epic triage flowsheet. Assigns ESI level. Applies wristband. Notifies charge nurse if bed available.','Epic EHR · Triage flowsheet, ESI, Wristband')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Assesses patient and documents in Epic</div>
+        <div class="card-body">Completes vitals, allergy check, medication history. Assigns ESI 1–5 and applies patient wristband.</div>
+        <div class="sys-badge">Epic EHR · Triage flowsheet</div>
+      </div>
+      <div class="card note" onclick="showModal('note','Triage Note Is the Most Complete Clinical Record at This Stage','At the time of triage, the nurse often has the richest clinical picture of the patient — chief complaint narrative, current medications, allergies, and presenting vitals. This information is critical context for the ER physician but, due to Epic configuration issues, is not surfaced in the physician\'s default view.','Epic EHR, Clinical handoff, Information siloing')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">Triage note has the richest context</div>
+        <div class="card-body">Nurse captures chief complaint, meds, allergies, and vitals — but this data is invisible to the physician in their Epic view.</div>
+        <div class="sys-badge">Epic EHR · Triage flowsheet</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Triage Nurse · Registration -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Notifies Registration Clerk That Patient Is Ready','After completing clinical triage, the nurse communicates to the registration desk (verbally, via phone, or through an Epic status flag) that the patient is ready to be registered. This handoff is informal and sometimes skipped when the department is busy.','Verbal handoff, Epic status flag')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Hands off to registration clerk</div>
+        <div class="card-body">Nurse notifies clerk that triage is complete. Handoff method varies — verbal, phone, or Epic status update.</div>
+      </div>
+      <div class="card manual" onclick="showModal('manual','Nurse Repeats Demographic Questions if Registration Was Missed','If registration was not completed before the patient is assigned a bed, the triage nurse may repeat demographic questions at the bedside to begin building a basic record. This duplicates effort and takes nursing time away from clinical tasks.','Duplicate data entry, Nursing time, Workaround')">
+        <div class="card-type">Manual Workaround</div>
+        <div class="card-title">Re-captures demographics if registration missed</div>
+        <div class="card-body">Nurse re-asks insurance and address questions at bedside when registration was skipped during triage.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Triage Nurse · Diagnosis -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card note" onclick="showModal('note','Triage Nurse Role Largely Ends at Bed Assignment','Once the patient is placed in a treatment bay and a bedside nurse takes over, the triage nurse\'s role in that patient\'s care largely ends. However, if the patient was placed in a bay before full registration, the triage nurse may still receive calls or questions about the patient record.','Handoff, Bedside RN, Role transition')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">Minimal role once patient is bedded</div>
+        <div class="card-body">Triage nurse hands off to bedside RN. May still field questions if registration record is incomplete.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Triage Nurse · Treatment -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card note" onclick="showModal('note','Triage Nurse Not Involved in Treatment Phase','Triage is a discrete clinical role. Once the patient is bedded, the triage nurse returns to the triage queue. No overlap with the treatment phase under standard staffing models.','Role separation, Staffing model')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">Not involved in treatment phase</div>
+        <div class="card-body">Triage nurse has returned to the queue. Bedside RN owns the treatment phase.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Triage Nurse · Discharge -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card note" onclick="showModal('note','Triage Nurse Not Involved in Discharge','No triage nurse involvement in discharge. The bedside nurse and physician manage the discharge process.','Discharge, Role boundary')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">Not involved in discharge</div>
+        <div class="card-body">Triage nurse has no role in the discharge phase. Bedside RN and physician own this handoff.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ER DOCTOR ROW ==================== -->
+  <div class="role-label">
+    <span class="role-name">ER Doctor</span>
+    <span class="role-badge badge-support">Clinical</span>
+    <span class="role-desc">Emergency physician — orders diagnostics, interprets results, and makes disposition decisions</span>
+  </div>
+
+  <!-- ER Doctor · Arrival -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card note" onclick="showModal('note','ER Physician Not Involved in Arrival Phase','The physician has no role in the patient arrival or lobby phase. They are seeing patients in the treatment area or dictating notes while new patients wait in triage.','Physician role, Arrival phase')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">Not involved in arrival phase</div>
+        <div class="card-body">Physician is seeing existing bay patients or completing documentation while new arrivals wait in triage.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ER Doctor · Triage -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card note" onclick="showModal('note','Physician Receives Bed Assignment Notification, Not Triage Summary','When a patient is assigned to a bed, the physician typically receives a notification or track board update showing the patient\'s name, bay number, and chief complaint. The full triage note — including vitals trend, allergy flags, and medication list — is in a separate Epic workflow screen the physician rarely opens before entering the bay.','Epic track board, Triage note, Clinical handoff')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">Sees bed assignment, not full triage note</div>
+        <div class="card-body">Track board shows bay number and chief complaint. Full triage note is buried in a separate Epic screen, rarely reviewed pre-encounter.</div>
+        <div class="sys-badge">Epic EHR · Track board</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ER Doctor · Registration -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card note" onclick="showModal('note','Physician Not Involved in Registration','Registration is handled entirely by the registration clerk and is a non-clinical administrative step. The physician becomes indirectly affected when a missing or incomplete demographic record prevents them from ordering tests (some Epic configurations require an active financial account to place orders).','Registration, Epic order entry, Financial account')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">Not directly involved in registration</div>
+        <div class="card-body">Administrative step — but incomplete registration can block the physician from placing Epic orders in some configurations.</div>
+        <div class="sys-badge">Epic EHR · Financial account</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ER Doctor · Diagnosis -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Physician Enters Bay and Conducts H&amp;P','The emergency physician enters the treatment bay, reviews available chart information, and conducts a history and physical examination. This is the primary diagnostic encounter. The physician re-asks many of the same questions the triage nurse already documented, because the triage notes are not visible in the physician\'s default Epic view.','History and physical, Epic chart, Duplicate questioning')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Conducts history and physical exam</div>
+        <div class="card-body">Physician enters bay and examines patient. Often re-asks questions the triage nurse already documented.</div>
+        <div class="sys-badge">Epic EHR · Provider chart</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','Physician Cannot See Triage Notes in Default Epic View','This is a critical Epic configuration gap. The triage flowsheet is a nursing workflow tool, and the physician\'s chart view does not surface triage notes in the default layout. To see triage data, the physician must navigate to a separate nursing documentation section — which most do not do in a fast-paced ED environment. The result: physicians re-collect history, miss allergy flags documented in triage, and duplicate medication reconciliation. This adds 3–5 minutes per encounter and introduces patient safety risk.','Epic EHR · Triage flowsheet, Epic EHR · Provider view, Clinical safety, Duplicate documentation')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">Triage notes invisible in physician view</div>
+        <div class="card-body">Epic configuration gap: physician default view does not show triage flowsheet. Re-collection adds 3–5 min per encounter and risks missed allergy flags.</div>
+        <div class="sys-badge">Epic EHR · Provider view</div>
+      </div>
+      <div class="card manual" onclick="showModal('manual','Physician Verbally Asks Nurse for Triage Summary','When a physician notices a discrepancy or wants triage context, they verbally ask the bedside nurse what the triage nurse found. The bedside nurse may not have this information, requiring a phone call to the triage desk. This is a common and disruptive workaround.','Verbal handoff, Workaround, Interruption')">
+        <div class="card-type">Manual Workaround</div>
+        <div class="card-title">Verbally asks nurse for triage context</div>
+        <div class="card-body">Physician asks bedside nurse what triage found. Bedside nurse often doesn't know, triggering a call to triage desk.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ER Doctor · Treatment -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Physician Reviews Results and Updates Diagnosis','Lab and imaging results flow back to the physician via Epic results management. The physician reviews results, may update the working diagnosis, and enters additional orders or modifies the treatment plan.','Epic EHR · Results management, Lab, Radiology')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Reviews results, adjusts care plan</div>
+        <div class="card-body">Results return via Epic. Physician refines diagnosis and modifies treatment orders based on findings.</div>
+        <div class="sys-badge">Epic EHR · Results management</div>
+      </div>
+      <div class="card action" onclick="showModal('action','Physician Makes Disposition Decision','Based on clinical findings, the physician decides whether the patient is discharged home, admitted to inpatient, or transferred to another facility. This decision triggers the discharge or admission workflow.','Disposition, Admit orders, Discharge order')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Makes admit or discharge decision</div>
+        <div class="card-body">Physician determines disposition based on clinical picture. Enters admit or discharge order in Epic.</div>
+        <div class="sys-badge">Epic EHR · Disposition orders</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ER Doctor · Discharge -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Physician Generates Discharge Instructions in Epic','The physician selects an Epic After Visit Summary (AVS) template, adds diagnosis-specific instructions, prescriptions, and follow-up orders. Epic auto-populates generic language. The physician may or may not customize the language for the patient\'s literacy level or specific situation.','Epic EHR · After Visit Summary, Prescriptions, Follow-up')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Generates discharge instructions in Epic</div>
+        <div class="card-body">Selects AVS template, adds follow-up instructions and prescriptions. Generic language often not tailored to patient.</div>
+        <div class="sys-badge">Epic EHR · After Visit Summary</div>
+      </div>
+      <div class="card special" onclick="showModal('special','Discharge Instructions Are a HIPAA-Protected Document','The After Visit Summary contains protected health information (PHI): diagnosis, medications, and clinical findings. When printed and handed to the patient, the hospital loses any ability to track whether the patient received, read, or understood the instructions. If the paper is lost, the patient has no way to access their discharge plan without calling the hospital.','HIPAA, PHI, Patient record, MyChart access')">
+        <div class="card-type">HIPAA / Compliance</div>
+        <div class="card-title">Printed AVS contains PHI, no tracking</div>
+        <div class="card-body">Once printed, the hospital cannot confirm patient received or understood the discharge plan. Paper loss = total information loss.</div>
+        <div class="sys-badge">Epic EHR · MyChart</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== REGISTRATION CLERK ROW ==================== -->
+  <div class="role-label">
+    <span class="role-name">Registration Clerk</span>
+    <span class="role-badge badge-dark">Admin</span>
+    <span class="role-desc">Captures patient demographics, insurance, and consent to enable billing</span>
+  </div>
+
+  <!-- Registration Clerk · Arrival -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Greets Walk-In Patients and Creates Shell Record','When a patient walks in, the registration clerk may create a brief \"shell\" record with name and chief complaint to start tracking the patient in Epic. Full registration is deferred until after triage. In some EDs, no record is created at arrival — the patient simply joins the lobby queue.','Epic EHR · ADT, Shell registration, Walk-in')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Creates minimal shell record at arrival</div>
+        <div class="card-body">Logs name and chief complaint to track the patient in Epic. Full insurance and demographic capture is deferred to post-triage.</div>
+        <div class="sys-badge">Epic EHR · ADT</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Registration Clerk · Triage -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card note" onclick="showModal('note','Clerk Awaits Signal That Triage Is Complete','The registration clerk does not have a live view of triage status. They rely on a verbal notification, a phone call, or a change in the patient\'s Epic status to know when to call the patient for registration. During busy periods, these signals are missed or delayed.','Epic status, Verbal notification, Coordination gap')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">Waits for triage-complete signal</div>
+        <div class="card-body">No live triage status visibility. Clerk relies on verbal cues or Epic status flags that are inconsistently updated.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Registration Clerk · Registration -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Completes Full Registration Intake','Clerk collects legal name, date of birth, address, phone, emergency contact, insurance cards (front and back), and obtains signed consent forms. Scans ID and insurance cards. Verifies insurance eligibility in real time if the payer integration is available.','Epic EHR · ADT, Insurance verification, Consent forms')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Collects demographics and insurance</div>
+        <div class="card-body">Full intake: legal name, DOB, address, insurance cards, emergency contact, and signed consent forms.</div>
+        <div class="sys-badge">Epic EHR · ADT</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','Registration Timing Breaks Billing Workflow','When a patient is assigned a bed before registration is complete, the clinical team begins care without a verified insurance record. This means charges cannot be immediately attached to a payer account. Revenue cycle must later retroactively match charges to accounts — a process that fails for approximately 8–12% of ED visits, resulting in unbilled or self-pay-downgraded accounts. Post-service registration is the most common source of ED revenue leakage.','Revenue cycle, Unbilled visits, Self-pay conversion, Billing failure rate')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">Registration after care = billing failure risk</div>
+        <div class="card-body">~8–12% of ED visits where registration is post-care result in unbilled or downgraded accounts. Revenue leakage is significant.</div>
+        <div class="sys-badge">Epic EHR · Revenue cycle</div>
+      </div>
+      <div class="card special" onclick="showModal('special','Consent Forms Must Be Signed Before Treatment','Hospitals are legally required to obtain informed consent before rendering non-emergency treatment. When registration happens after triage, consent is often obtained while the patient is already receiving care — creating a legal and compliance gap. Consent obtained under duress (patient is in pain, medicated, or confused) is also legally questionable.','Informed consent, HIPAA, Legal compliance, Risk management')">
+        <div class="card-type">HIPAA / Compliance</div>
+        <div class="card-title">Consent obtained after care begins</div>
+        <div class="card-body">Registration-after-triage means consent forms are signed mid-visit. Creates legal exposure if patient later disputes consent.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Registration Clerk · Diagnosis -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card manual" onclick="showModal('manual','Clerk Locates Patient in Bay to Complete Missing Registration','If a patient was bedded before registration was complete, the clerk must walk to the treatment bay, interrupting clinical care, to collect missing information and obtain signatures. This is disruptive to nursing and physician workflows.','Bay interruption, Incomplete registration, Workaround')">
+        <div class="card-type">Manual Workaround</div>
+        <div class="card-title">Walks to bay to finish incomplete registration</div>
+        <div class="card-body">Clerk enters treatment area to collect signatures or missing insurance info from a patient who is already receiving care.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Registration Clerk · Treatment -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card note" onclick="showModal('note','Minimal Registration Clerk Role During Active Treatment','Unless there is a secondary payer or additional consent needed, the registration clerk has no active role during the treatment phase. They may follow up on accounts flagged as incomplete.','Billing follow-up, Secondary insurance')">
+        <div class="card-type">Note / Context</div>
+        <div class="card-title">Minimal involvement in treatment phase</div>
+        <div class="card-body">Registration clerk handles other intakes or follows up on flagged incomplete accounts.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Registration Clerk · Discharge -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card action" onclick="showModal('action','Confirms Account Is Complete Before Discharge','Before or at discharge, the billing system must confirm that a complete financial account exists. If registration was incomplete, this is the last chance to capture it. Clerks may call the patient room or approach the bedside.','Epic EHR · Revenue cycle, Account completion, Discharge checklist')">
+        <div class="card-type">Action</div>
+        <div class="card-title">Verifies account complete at discharge</div>
+        <div class="card-body">Last-chance check that demographics and insurance are captured before the patient leaves — a reactive patch for upstream gaps.</div>
+        <div class="sys-badge">Epic EHR · Revenue cycle</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SYSTEM (EPIC EHR) ROW ==================== -->
+  <div class="role-label">
+    <span class="role-name">System (Epic EHR)</span>
+    <span class="role-badge badge-system">Platform</span>
+    <span class="role-desc">Electronic health record platform managing clinical documentation, orders, billing, and patient communication</span>
+  </div>
+
+  <!-- System · Arrival -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card system" onclick="showModal('system','Epic Creates Arrival Timestamp on Shell Registration','When a registration clerk creates even a minimal shell record, Epic logs the patient arrival time. This timestamp is the start of the door-to-physician clock that CMS and Joint Commission track. If no record is created at arrival, this metric is inaccurate.','Epic EHR · ADT, CMS metrics, Door-to-physician time')">
+        <div class="card-type">Automated / System</div>
+        <div class="card-title">Logs patient arrival timestamp</div>
+        <div class="card-body">Epic records arrival time when a shell record is created. This starts the door-to-physician regulatory clock.</div>
+        <div class="sys-badge">Epic EHR · ADT</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','No Epic Mechanism to Alert Staff to Long Lobby Waits','Epic does not have a default alert or escalation rule configured to notify charge nurses when a patient has been in the lobby for more than a threshold time (e.g., 30 minutes) without triage. This is a configurable feature in Epic but has not been enabled. The result is that deteriorating patients can sit undetected.','Epic EHR · BPA alerts, Lobby monitoring, Patient safety, Epic configuration gap')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">No lobby wait time alert configured</div>
+        <div class="card-body">Epic can trigger alerts when lobby wait exceeds a threshold — but this rule has not been configured. Patients wait silently past safety thresholds.</div>
+        <div class="sys-badge">Epic EHR · BPA alert rules</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System · Triage -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card system" onclick="showModal('system','Epic Triage Flowsheet Captures Structured Clinical Data','Triage nurses document vitals, chief complaint, ESI score, allergy status, and current medications in the Epic triage flowsheet. This is structured, discrete data that could be surfaced elsewhere in the chart — but current build does not display it in the physician workflow.','Epic EHR · Triage flowsheet, Vitals, ESI score, Allergies')">
+        <div class="card-type">Automated / System</div>
+        <div class="card-title">Triage flowsheet captures structured data</div>
+        <div class="card-body">Vitals, ESI, allergies, and medications entered as discrete data — but not surfaced in the physician chart view due to Epic build choices.</div>
+        <div class="sys-badge">Epic EHR · Triage flowsheet</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','Epic Build Does Not Surface Triage Data in Physician View','This is the core Epic configuration failure in this ED. The triage flowsheet and the physician encounter note are separate documentation contexts in Epic. The physician sees the track board entry (name, bay, chief complaint) but not the triage note with vitals, allergy details, and medication list. Fixing this requires an Epic build change — adding a triage summary component to the provider navigator or encounter banner — which can be done without an upgrade.','Epic EHR · Provider navigator, Epic EHR · Encounter banner, Epic build, Clinical safety')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">Physician Epic view excludes triage data</div>
+        <div class="card-body">Epic build gap: triage flowsheet not linked to physician navigator. Requires a build change, not a system upgrade.</div>
+        <div class="sys-badge">Epic EHR · Provider navigator</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System · Registration -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card system" onclick="showModal('system','Epic Runs Real-Time Insurance Eligibility Check','When insurance information is entered, Epic triggers an automated 270/271 eligibility transaction with the payer to verify active coverage and copay amounts. Result populates back into Epic within seconds if the payer integration is active.','Epic EHR · Insurance eligibility, 270/271 transaction, Payer integration')">
+        <div class="card-type">Automated / System</div>
+        <div class="card-title">Real-time insurance eligibility verification</div>
+        <div class="card-body">Epic sends 270 eligibility request to payer automatically when insurance is entered. Result returns in seconds for integrated payers.</div>
+        <div class="sys-badge">Epic EHR · ADT · Eligibility</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','Epic Cannot Place Orders on an Incomplete Financial Account','In some Epic configurations, physician order entry requires an active financial account with a verified registration. When a patient is bedded before full registration, the physician may encounter order-entry warnings or blocks — requiring them to call registration to resolve the issue before they can order a CT scan or labs.','Epic EHR · CPOE, Financial account, Order entry block, Physician workflow')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">Order entry blocked without complete account</div>
+        <div class="card-body">Epic may block CPOE for patients without a complete financial account — forcing physicians to wait for registration before ordering critical tests.</div>
+        <div class="sys-badge">Epic EHR · CPOE</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System · Diagnosis -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card system" onclick="showModal('system','Epic Routes Orders to Lab and Radiology Automatically','When a physician enters CPOE orders, Epic automatically routes lab requisitions to the lab information system and imaging orders to the radiology information system. Results flow back to the physician inbox and chart when complete.','Epic EHR · CPOE, LIS, RIS, Radiology, Laboratory')">
+        <div class="card-type">Automated / System</div>
+        <div class="card-title">Routes orders to lab and radiology</div>
+        <div class="card-body">CPOE orders are automatically transmitted to LIS and RIS. Results return to the physician inbox and chart when available.</div>
+        <div class="sys-badge">Epic EHR · CPOE · LIS · RIS</div>
+      </div>
+      <div class="card system" onclick="showModal('system','Epic Sends Critical Value Alerts to Physician','When a lab result falls outside a critical value threshold, Epic sends an automatic in-basket message to the ordering physician. If the physician does not acknowledge within a defined time, the alert escalates.','Epic EHR · Critical value alert, In-basket, Escalation rules')">
+        <div class="card-type">Automated / System</div>
+        <div class="card-title">Critical value alerts fire automatically</div>
+        <div class="card-body">Epic flags and routes critical lab results to the physician's in-basket with an acknowledgment requirement.</div>
+        <div class="sys-badge">Epic EHR · Critical value alerts</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System · Treatment -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card system" onclick="showModal('system','Epic eMAR Tracks Medication Administration','Nurses document every medication administration in the electronic medication administration record (eMAR). Epic cross-checks against known allergies and calculates weight-based dosing when configured. Barcode scanning at bedside validates right patient, right drug, right dose.','Epic EHR · eMAR, Medication safety, Barcode scanning, BCMA')">
+        <div class="card-type">Automated / System</div>
+        <div class="card-title">eMAR tracks all medication administration</div>
+        <div class="card-body">Every medication is documented in Epic eMAR with barcode validation. Allergy cross-check runs automatically at order time.</div>
+        <div class="sys-badge">Epic EHR · eMAR · BCMA</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','Epic Does Not Push Care Plan Updates to Patients in Real Time','Although Epic has MyChart patient messaging capabilities, the ED does not have a workflow configured to send automated status updates to patients during their visit (e.g., \"Your lab results are back and the doctor will see you shortly\"). This is technically feasible but has not been implemented. Patients sit silently without information.','Epic EHR · MyChart, Patient messaging, Automated updates, Epic Bedside')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">No automated patient status updates</div>
+        <div class="card-body">Epic MyChart can push status messages to patients during a visit — but this workflow is not configured in this ED.</div>
+        <div class="sys-badge">Epic EHR · MyChart</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System · Discharge -->
+  <div class="cell">
+    <div class="current-cards">
+      <div class="card system" onclick="showModal('system','Epic Generates After Visit Summary for Printing','When a discharge order is placed, Epic assembles an After Visit Summary (AVS) that pulls together diagnosis, medications, follow-up instructions, and warning signs. It is formatted for printing and typically runs 3–8 pages.','Epic EHR · After Visit Summary, Discharge order, Printing')">
+        <div class="card-type">Automated / System</div>
+        <div class="card-title">Generates After Visit Summary for print</div>
+        <div class="card-body">Discharge order triggers AVS assembly in Epic. Document is formatted for physical printing and handed to patient.</div>
+        <div class="sys-badge">Epic EHR · After Visit Summary</div>
+      </div>
+      <div class="card pain" onclick="showModal('pain','MyChart Delivery of Discharge Instructions Is Not Enabled','Epic MyChart can deliver the AVS electronically to any patient with an active MyChart account immediately at discharge. The patient receives a push notification and can access their instructions from any device. This feature is available in Epic but has not been activated for ED discharges. Instead, all patients receive only the printed paper copy, regardless of whether they have a MyChart account.','Epic EHR · MyChart, AVS delivery, Digital discharge, Patient engagement')">
+        <div class="card-type">Pain Point</div>
+        <div class="card-title">MyChart AVS delivery not enabled for ED</div>
+        <div class="card-body">Epic can push discharge instructions to MyChart at the moment of discharge — but this is not activated for ED encounters. Paper only.</div>
+        <div class="sys-badge">Epic EHR · MyChart · AVS</div>
+      </div>
+      <div class="card manual" onclick="showModal('manual','Staff Manually Confirm Patient Received Paper Instructions','Nursing documentation includes a \"patient education provided\" checkbox, but there is no systematic verification that the patient read, understood, or retained the paper instructions. Teach-back is recommended but inconsistently practiced due to time pressure at discharge.','Teach-back, Discharge education, Documentation gap')">
+        <div class="card-type">Manual Workaround</div>
+        <div class="card-title">Manually checks education documentation box</div>
+        <div class="card-body">Nurse checks a box confirming instructions were given — no verification that patient understood or will retain the information.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-type" id="modalType"></div>
+    <h2 id="modalTitle"></h2>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-tags" id="modalTags"></div>
+    <button class="modal-close" onclick="closeModalBtn()">Close</button>
+  </div>
+</div>
+
+<script>
+  const TYPE_LABELS = {
+    action:  'Action / Touchpoint',
+    pain:    'Pain Point',
+    system:  'Automated / System',
+    manual:  'Manual Workaround',
+    future:  'Future Opportunity',
+    special: 'HIPAA / Compliance',
+    note:    'Note / Context'
+  };
+  const TYPE_COLORS = {
+    action:  '#0E8A84',
+    pain:    '#C0392B',
+    system:  '#3A8C1A',
+    manual:  '#B58A00',
+    future:  '#3B5ABD',
+    special: '#C25A1A',
+    note:    '#777'
+  };
+  function showModal(type, title, body, tags) {
+    document.getElementById('modalType').textContent = TYPE_LABELS[type] || type;
+    document.getElementById('modalType').style.color = TYPE_COLORS[type] || '#555';
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').textContent = body;
+    const d = document.getElementById('modalTags');
+    if (tags && tags.trim()) {
+      const l = tags.split(',').map(s => s.trim()).filter(Boolean);
+      d.innerHTML = '<h4>Systems / Tags</h4><div class="tag-list">' + l.map(t => '<span class="tag">' + t + '</span>').join('') + '</div>';
+    } else {
+      d.innerHTML = '';
+    }
+    document.getElementById('modalOverlay').classList.add('open');
+  }
+  function closeModal(e) {
+    if (e.target === document.getElementById('modalOverlay')) {
+      document.getElementById('modalOverlay').classList.remove('open');
+    }
+  }
+  function closeModalBtn() {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') document.getElementById('modalOverlay').classList.remove('open');
+  });
+</script>
+</body>
+</html>
